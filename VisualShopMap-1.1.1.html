@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛍️ VisualShopMap - Your Interactive Shopping List</title>
+    <style>
+        :root {
+            --primary-color: #ff7e5f;
+            --secondary-color: #feb47b;
+            --background-color: #f0f4f8;
+            --container-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #e0e0e0;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+            --accent-color-1: #6a11cb;
+            --accent-color-2: #2575fc;
+            --success-color: #4caf50;
+            --danger-color: #f44336;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .top-half, .bottom-half {
+            box-sizing: border-box;
+            padding: 15px;
+            overflow: hidden;
+        }
+
+        .top-half {
+            height: 50%;
+            background: linear-gradient(135deg, var(--accent-color-1), var(--accent-color-2));
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            color: white;
+            border-bottom: 5px solid var(--primary-color);
+        }
+
+        .bottom-half {
+            height: 50%;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        
+        #map-container {
+            flex-grow: 1;
+            position: relative;
+            border-radius: 10px;
+            background-color: var(--container-bg);
+            box-shadow: 0 4px 15px var(--shadow-color) inset;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: repeating-linear-gradient(45deg, #f9f9f9 25%, transparent 25%, transparent 75%, #f9f9f9 75%, #f9f9f9), repeating-linear-gradient(-45deg, #f9f9f9 25%, transparent 25%, transparent 75%, #f9f9f9 75%, #f9f9f9);
+            background-size: 20px 20px;
+        }
+
+        #map-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            cursor: grab;
+        }
+        
+        #map-placeholder {
+            text-align: center;
+            color: #888;
+        }
+
+        .marker {
+            width: 30px;
+            height: 30px;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: grab;
+            user-select: none;
+            box-shadow: 0 4px 8px var(--shadow-color);
+            border: 2px solid white;
+        }
+        
+        .marker span {
+            transform: rotate(45deg);
+        }
+
+        .marker:active {
+            cursor: grabbing;
+            z-index: 1000;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding-bottom: 10px;
+            align-items: center;
+        }
+
+        .cute-button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 20px;
+            background: var(--container-bg);
+            color: var(--primary-color);
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 5px var(--shadow-color);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .cute-button:hover, .cute-button:focus {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px var(--shadow-color);
+        }
+        
+        .cute-button.remove {
+            background-color: #ffdddd;
+            color: var(--danger-color);
+        }
+        
+        .cute-button.special {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+        }
+
+        .about-button {
+            border: none;
+            background: transparent;
+            box-shadow: none;
+            font-size: 1.5em;
+            padding: 5px;
+            margin-left: auto;
+        }
+
+        .about-button:hover, .about-button:focus {
+            background-color: #f0f0f0;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .custom-file-upload {
+            display: inline-block;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+
+        #item-list-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            background: var(--container-bg);
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px var(--shadow-color) inset;
+            min-height: 0;
+        }
+
+        .item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+            gap: 10px;
+        }
+        
+        .item:last-child {
+            border-bottom: none;
+        }
+        
+        .item.checked .item-name {
+            text-decoration: line-through;
+            color: #aaa;
+        }
+        
+        .item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--primary-color);
+            cursor: pointer;
+        }
+        
+        .item .item-name {
+            flex-grow: 1;
+            border: none;
+            background: transparent;
+            font-size: 1em;
+        }
+
+        .item .item-multiples, .item .item-marker-select {
+            padding: 5px;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .item .item-multiples {
+            width: 50px;
+        }
+        
+        #item-controls {
+            padding-top: 10px;
+            flex-shrink: 0;
+        }
+
+        .filter-dropdown {
+            padding: 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            background: white;
+            margin-right: 10px;
+        }
+
+        /* --- Dropdown Menu Styles --- */
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            top: 110%;
+            left: 0;
+            background-color: var(--container-bg);
+            min-width: 180px;
+            box-shadow: 0 8px 16px var(--shadow-color);
+            z-index: 2001; /* Above modal */
+            border-radius: 10px;
+            padding: 10px;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .dropdown-content.show {
+            display: flex;
+        }
+        
+        .dropdown-content .cute-button, .dropdown-content .custom-file-upload {
+            width: 100%;
+            box-sizing: border-box;
+            justify-content: flex-start;
+            margin: 0;
+        }
+
+        /* Floating Window */
+        .modal-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            animation: slide-in 0.3s ease-out;
+        }
+        
+        @keyframes slide-in {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        
+        .modal-header {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+        }
+        
+        #modal-item-list, #about-info {
+            list-style: none;
+            padding: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        #about-info p {
+            margin: 10px 0;
+            line-height: 1.4;
+        }
+        #about-info p strong {
+            color: var(--text-color);
+            font-weight: bold;
+        }
+        
+        #about-info a {
+            color: var(--primary-color);
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        #modal-item-list li {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        #modal-item-list li:hover {
+            background-color: #f9f9f9;
+        }
+
+        #modal-close, #about-modal-close {
+            display: block;
+            margin: 15px auto 0;
+        }
+
+        /* Responsive Design */
+        @media (min-width: 768px) {
+            .main-container {
+                flex-direction: row;
+            }
+            .top-half, .bottom-half {
+                height: 100%;
+                width: 50%;
+            }
+            .top-half {
+                border-bottom: none;
+                border-right: 5px solid var(--primary-color);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <!-- TOP HALF - MAP -->
+        <div class="top-half">
+            <div class="controls">
+                <label for="map-upload" class="cute-button special custom-file-upload">🗺️ Upload Map</label>
+                <input type="file" id="map-upload" accept="image/*">
+                <button id="add-marker" class="cute-button">➕ Add Marker</button>
+                <button id="remove-marker" class="cute-button remove">➖ Remove Last</button>
+
+                <!-- Data Management Dropdown -->
+                <div class="dropdown">
+                    <button id="data-menu-btn" class="cute-button">💾 Data ▾</button>
+                    <div id="data-dropdown-content" class="dropdown-content">
+                        <button id="save-data" class="cute-button special">💾 Save</button>
+                        <button id="export-data" class="cute-button">📤 Export</button>
+                        <label for="import-file" class="cute-button custom-file-upload">📥 Import</label>
+                        <input type="file" id="import-file" accept=".json">
+                    </div>
+                </div>
+            </div>
+            <div id="map-container">
+                <div id="map-placeholder">
+                    <h2>Upload a store floor plan to begin!</h2>
+                    <p>Then, add markers for different sections.</p>
+                </div>
+                <img id="map-image" style="display:none;" alt="Store Floor Plan">
+            </div>
+        </div>
+
+        <!-- BOTTOM HALF - SHOPPING LIST -->
+        <div class="bottom-half">
+            <div class="controls" id="item-controls">
+                <select id="filter-items" class="filter-dropdown">
+                    <option value="all">All Items</option>
+                    <option value="checked">Checked</option>
+                    <option value="unchecked">Unchecked</option>
+                </select>
+                <button id="add-item" class="cute-button">🛒 Add Item</button>
+                <div class="dropdown">
+                    <button id="actions-menu-btn" class="cute-button">Actions ▾</button>
+                    <div id="actions-dropdown-content" class="dropdown-content">
+                        <button id="sort-items" class="cute-button">🔃 Sort Items</button>
+                        <button id="reset-items" class="cute-button">🔄 Reset Items</button>
+                        <button id="remove-checked" class="cute-button remove">🗑️ Remove Checked</button>
+                    </div>
+                </div>
+                 <button id="about-btn" class="cute-button about-button">💫</button>
+            </div>
+            <div id="item-list-container">
+                <!-- Items will be injected here by JavaScript -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODAL WINDOW for Marker Items -->
+    <div id="modal-container" class="modal-container">
+        <div class="modal-content">
+            <h2 id="modal-header" class="modal-header">Items at Marker 1</h2>
+            <ul id="modal-item-list">
+                <!-- Modal items injected here -->
+            </ul>
+            <button id="modal-close" class="cute-button">OK</button>
+        </div>
+    </div>
+
+    <!-- MODAL WINDOW for About Page -->
+    <div id="about-modal-container" class="modal-container">
+        <div id="about-modal-content" class="modal-content">
+            <h2 class="modal-header">About VisualShopMap</h2>
+            <div id="about-info">
+                <p><strong>App Name and Version:</strong><br>VisualShopMap v1.1.0</p>
+                <p><strong>Description:</strong><br>VisualShopMap takes shopping lists to the next level by organizing shopping list items into zones to optimize your shopping path!</p>
+                <p><strong>Developer/Company Info:</strong><br>Adam N. Butcher | 360v | go360v@gmail.com</p>
+                <p><strong>Release Notes:</strong><br>Initial release</p>
+                <p><strong>Terms of Service and Privacy Policy:</strong><br><a href="#" id="export-license-link">LICENSE</a></p>
+                <p><strong>Contact/Support Information:</strong><br>go360v@gmail.com</p>
+                <p><strong>Acknowledgments:</strong><br>Developed with the assistance of Google AI Studio.</p>
+            </div>
+            <button id="about-modal-close" class="cute-button">OK</button>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const mapContainer = document.getElementById('map-container');
+            const mapImage = document.getElementById('map-image');
+            const mapUpload = document.getElementById('map-upload');
+            const mapPlaceholder = document.getElementById('map-placeholder');
+            
+            const addMarkerBtn = document.getElementById('add-marker');
+            const removeMarkerBtn = document.getElementById('remove-marker');
+            
+            const itemListContainer = document.getElementById('item-list-container');
+            const addItemBtn = document.getElementById('add-item');
+            const removeCheckedBtn = document.getElementById('remove-checked');
+            const filterItemsSelect = document.getElementById('filter-items');
+
+            const saveDataBtn = document.getElementById('save-data');
+            const exportDataBtn = document.getElementById('export-data');
+            const importFile = document.getElementById('import-file');
+
+            const modalContainer = document.getElementById('modal-container');
+            const modalHeader = document.getElementById('modal-header');
+            const modalItemList = document.getElementById('modal-item-list');
+            const modalCloseBtn = document.getElementById('modal-close');
+            
+            const dataMenuBtn = document.getElementById('data-menu-btn');
+            const dataDropdownContent = document.getElementById('data-dropdown-content');
+
+            const actionsMenuBtn = document.getElementById('actions-menu-btn');
+            const actionsDropdownContent = document.getElementById('actions-dropdown-content');
+            const sortItemsBtn = document.getElementById('sort-items');
+            const resetItemsBtn = document.getElementById('reset-items');
+            
+            const aboutBtn = document.getElementById('about-btn');
+            const aboutModalContainer = document.getElementById('about-modal-container');
+            const aboutModalCloseBtn = document.getElementById('about-modal-close');
+            const exportLicenseLink = document.getElementById('export-license-link');
+
+            // App State
+            let items = [];
+            let markers = [];
+            let nextMarkerId = 1;
+            let nextItemId = 1;
+            
+            // Drag and Interaction State
+            let activeDrag = null;
+            let dragOffset = { x: 0, y: 0 };
+            let longPressTimer = null;
+
+            // --- MENU LOGIC ---
+            dataMenuBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dataDropdownContent.classList.toggle('show');
+                actionsDropdownContent.classList.remove('show');
+            });
+
+            actionsMenuBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                actionsDropdownContent.classList.toggle('show');
+                dataDropdownContent.classList.remove('show');
+            });
+
+            window.addEventListener('click', (e) => {
+                if (!e.target.closest('.dropdown')) {
+                    dataDropdownContent.classList.remove('show');
+                    actionsDropdownContent.classList.remove('show');
+                }
+            });
+
+            // --- MAP & MARKER LOGIC ---
+
+            mapUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        mapImage.src = event.target.result;
+                        mapImage.style.display = 'block';
+                        mapPlaceholder.style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            addMarkerBtn.addEventListener('click', () => {
+                const marker = { id: nextMarkerId++, x: 50, y: 50 };
+                markers.push(marker);
+                createMarkerElement(marker);
+                updateMarkerDropdowns();
+            });
+            
+            removeMarkerBtn.addEventListener('click', () => {
+                if (markers.length > 0) {
+                    const lastMarker = markers.pop();
+                    const markerEl = document.querySelector(`.marker[data-id='${lastMarker.id}']`);
+                    if (markerEl) markerEl.remove();
+                    nextMarkerId--;
+                    items.forEach(item => {
+                        if (item.markerId == lastMarker.id) item.markerId = 0;
+                    });
+                    renderItems();
+                    updateMarkerDropdowns();
+                }
+            });
+
+            function createMarkerElement(marker) {
+                const markerEl = document.createElement('div');
+                markerEl.className = 'marker';
+                markerEl.dataset.id = marker.id;
+                markerEl.style.left = `${marker.x}%`;
+                markerEl.style.top = `${marker.y}%`;
+                markerEl.innerHTML = `<span>${marker.id}</span>`;
+
+                const handleDragStart = (e) => {
+                    activeDrag = markerEl;
+                    markerEl.style.cursor = 'grabbing';
+                    
+                    const markerRect = markerEl.getBoundingClientRect();
+                    const eventX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+                    const eventY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+                    
+                    dragOffset.x = eventX - markerRect.left;
+                    dragOffset.y = eventY - markerRect.top;
+                };
+
+                markerEl.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    handleDragStart(e);
+                });
+
+                markerEl.addEventListener('touchstart', (e) => {
+                    if (e.touches.length > 1) return;
+                    handleDragStart(e);
+
+                    clearTimeout(longPressTimer);
+                    longPressTimer = setTimeout(() => {
+                        longPressTimer = null;
+                        activeDrag = null;
+                        showMarkerModal(marker.id);
+                    }, 500);
+                }, { passive: false });
+
+                markerEl.addEventListener('dblclick', () => showMarkerModal(marker.id));
+
+                mapContainer.appendChild(markerEl);
+            }
+            
+            const onMove = (e) => {
+                if (!activeDrag) return;
+                
+                if (longPressTimer) {
+                    clearTimeout(longPressTimer);
+                    longPressTimer = null;
+                }
+                
+                e.preventDefault();
+                
+                const rect = mapContainer.getBoundingClientRect();
+                const moveX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+                const moveY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+                
+                let x = moveX - rect.left - dragOffset.x;
+                let y = moveY - rect.top - dragOffset.y;
+
+                x = Math.max(0, Math.min(x, rect.width - activeDrag.offsetWidth));
+                y = Math.max(0, Math.min(y, rect.height - activeDrag.offsetHeight));
+                
+                const xPercent = (x / rect.width) * 100;
+                const yPercent = (y / rect.height) * 100;
+
+                activeDrag.style.left = `${xPercent}%`;
+                activeDrag.style.top = `${yPercent}%`;
+                
+                const markerId = activeDrag.dataset.id;
+                const markerData = markers.find(m => m.id == markerId);
+                if (markerData) {
+                    markerData.x = xPercent;
+                    markerData.y = yPercent;
+                }
+            };
+            
+            const onUp = () => {
+                if (longPressTimer) {
+                    clearTimeout(longPressTimer);
+                    longPressTimer = null;
+                }
+                
+                if (activeDrag) {
+                    activeDrag.style.cursor = 'grab';
+                    activeDrag = null;
+                }
+            };
+
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('touchmove', onMove, { passive: false });
+            document.addEventListener('mouseup', onUp);
+            document.addEventListener('touchend', onUp);
+
+            // --- SHOPPING LIST LOGIC ---
+
+            addItemBtn.addEventListener('click', () => {
+                const newItem = { id: nextItemId++, name: 'New Item', multiples: 1, checked: false, markerId: 0 };
+                items.push(newItem);
+                renderItems();
+            });
+            
+            removeCheckedBtn.addEventListener('click', () => {
+                items = items.filter(item => !item.checked);
+                renderItems();
+                actionsDropdownContent.classList.remove('show');
+            });
+
+            resetItemsBtn.addEventListener('click', () => {
+                items.forEach(item => item.multiples = 0);
+                renderItems();
+                actionsDropdownContent.classList.remove('show');
+            });
+            
+            sortItemsBtn.addEventListener('click', () => {
+                items.sort((a, b) => a.name.localeCompare(b.name));
+                renderItems();
+                actionsDropdownContent.classList.remove('show');
+            });
+
+            filterItemsSelect.addEventListener('change', renderItems);
+            
+            function renderItems() {
+                itemListContainer.innerHTML = '';
+                const filter = filterItemsSelect.value;
+                const filteredItems = items.filter(item => {
+                    if (filter === 'all') return true;
+                    if (filter === 'checked') return item.checked;
+                    if (filter === 'unchecked') return !item.checked;
+                });
+                
+                if (filteredItems.length === 0) {
+                    itemListContainer.innerHTML = '<p style="text-align:center; color:#888;">No items to show. Add one! 🎉</p>';
+                } else {
+                    filteredItems.forEach(item => {
+                        const itemEl = document.createElement('div');
+                        itemEl.className = 'item';
+                        itemEl.dataset.id = item.id;
+                        if (item.checked) itemEl.classList.add('checked');
+                        itemEl.innerHTML = `
+                            <input type="checkbox" class="item-checkbox" ${item.checked ? 'checked' : ''}>
+                            <input type="text" class="item-name" value="${escapeHtml(item.name)}">
+                            <input type="number" class="item-multiples" value="${item.multiples}" min="0">
+                            <select class="item-marker-select">${getMarkerOptions(item.markerId)}</select>
+                        `;
+                        itemListContainer.appendChild(itemEl);
+                    });
+                }
+                addItemEventListeners();
+            }
+            
+            function addItemEventListeners() {
+                document.querySelectorAll('.item').forEach(itemEl => {
+                    const id = parseInt(itemEl.dataset.id);
+                    const item = items.find(i => i.id === id);
+                    if (!item) return;
+
+                    itemEl.querySelector('.item-checkbox').addEventListener('change', (e) => {
+                        item.checked = e.target.checked;
+                        renderItems();
+                    });
+                    itemEl.querySelector('.item-name').addEventListener('input', (e) => {
+                        item.name = e.target.value;
+                    });
+                    itemEl.querySelector('.item-multiples').addEventListener('input', (e) => {
+                        item.multiples = parseInt(e.target.value) || 0;
+                    });
+                    itemEl.querySelector('.item-marker-select').addEventListener('change', (e) => {
+                        item.markerId = parseInt(e.target.value);
+                    });
+                });
+            }
+
+            function getMarkerOptions(selectedId) {
+                let options = '<option value="0">📍 None</option>';
+                markers.forEach(marker => {
+                    options += `<option value="${marker.id}" ${marker.id == selectedId ? 'selected' : ''}>Marker ${marker.id}</option>`;
+                });
+                return options;
+            }
+
+            function updateMarkerDropdowns() {
+                document.querySelectorAll('.item-marker-select').forEach(select => {
+                    const currentVal = select.value;
+                    select.innerHTML = getMarkerOptions(currentVal);
+                });
+            }
+            
+            function escapeHtml(unsafe) {
+                return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            }
+
+            // --- MODAL LOGIC ---
+            
+            function showMarkerModal(markerId) {
+                modalHeader.textContent = `Items at Marker ${markerId}`;
+                modalItemList.innerHTML = '';
+                const markerItems = items.filter(item => item.markerId == markerId && !item.checked && item.multiples > 0);
+                
+                if (markerItems.length > 0) {
+                    markerItems.forEach(item => {
+                        const li = document.createElement('li');
+                        li.textContent = `${item.name} (x${item.multiples})`;
+                        li.dataset.itemId = item.id;
+                        li.addEventListener('click', () => {
+                            const itemToCheck = items.find(i => i.id == item.id);
+                            if (itemToCheck) itemToCheck.checked = true;
+                            showMarkerModal(markerId);
+                            renderItems();
+                        });
+                        modalItemList.appendChild(li);
+                    });
+                } else {
+                    modalItemList.innerHTML = '<li>No unchecked items for this location.</li>';
+                }
+                modalContainer.style.display = 'flex';
+            }
+            
+            modalCloseBtn.addEventListener('click', () => {
+                modalContainer.style.display = 'none';
+            });
+            
+            modalContainer.addEventListener('click', (e) => {
+                if (e.target === modalContainer) modalContainer.style.display = 'none';
+            });
+            
+            aboutBtn.addEventListener('click', () => {
+                aboutModalContainer.style.display = 'flex';
+            });
+
+            aboutModalCloseBtn.addEventListener('click', () => {
+                aboutModalContainer.style.display = 'none';
+            });
+            
+            aboutModalContainer.addEventListener('click', (e) => {
+                if (e.target === aboutModalContainer) aboutModalContainer.style.display = 'none';
+            });
+            
+            exportLicenseLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                const licenseText = `VisualShopMap Personal Use License
+
+Copyright (c) 2025 Adam N. Butcher / 360v. All rights reserved.
+
+This license governs the use of VisualShopMap (the "Software"). By downloading, installing, or using the Software, you agree to be bound by the terms of this license.
+
+1. Grant of License:
+   The Software is provided free of charge for personal, non-commercial use only. You may install and use the Software on any device for personal purposes, subject to the terms of this license.
+
+2. Attribution:
+   You must give appropriate credit to Adam N. Butcher / 360v as the developer of the Software in any copy, distribution, or public display of the Software. The following attribution notice must be included in any copy of the Software or its documentation:
+   "VisualShopMap was developed by Adam N. Butcher / 360v."
+
+3. Restrictions:
+   - You may not use the Software for commercial purposes, including but not limited to selling, licensing, or using the Software to generate revenue.
+   - You may not sell, sublicense, rent, lease, or otherwise distribute the Software for profit.
+   - You may not modify, adapt, reverse engineer, decompile, or create derivative works based on the Software without prior written permission from Adam N. Butcher / 360v.
+   - You may not remove or alter any copyright, attribution, or license notices included with the Software.
+
+4. Distribution:
+   You may distribute the Software to others for personal, non-commercial use, provided that:
+   - The Software is distributed in its original, unmodified form.
+   - This license and all attribution notices are included with any distributed copy.
+   - No fee is charged for the distribution.
+
+5. Ownership:
+   The Software is licensed, not sold. Adam N. Butcher / 360v retains all rights, title, and interest in the Software, including all intellectual property rights.
+
+6. No Warranty:
+   The Software is provided "as is" without warranty of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, or non-infringement. Adam N. Butcher / 360v is not liable for any damages arising from the use of the Software.
+
+7. Termination:
+   This license is effective until terminated. Your rights under this license will terminate automatically if you fail to comply with any of its terms. Upon termination, you must cease all use and distribution of the Software and destroy all copies in your possession.
+
+8. Governing Law:
+   This license shall be governed by and construed in accordance with the laws of the State of Minnesota, United States of America. Any disputes arising under this license shall be resolved in the courts of the State of Minnesota, United States of America.
+
+For questions or permissions beyond the scope of this license, contact go360v@gmail.com.
+
+Adam N. Butcher / 360v
+2025`;
+                const blob = new Blob([licenseText], {type: "text/plain"});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'LICENSE-VisualShopMap.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+
+
+            // --- DATA PERSISTENCE ---
+
+            saveDataBtn.addEventListener('click', () => {
+                const appData = { items, markers, nextMarkerId, nextItemId, mapSrc: mapImage.src.startsWith('data:image') ? mapImage.src : null };
+                localStorage.setItem('visualShopMapData', JSON.stringify(appData));
+                alert('💾 Progress saved to this browser!');
+                dataDropdownContent.classList.remove('show');
+            });
+            
+            function loadData() {
+                const savedData = localStorage.getItem('visualShopMapData');
+                if (savedData) {
+                    const appData = JSON.parse(savedData);
+                    items = appData.items || [];
+                    markers = appData.markers || [];
+                    nextMarkerId = appData.nextMarkerId || (markers.length ? Math.max(...markers.map(m => m.id)) + 1 : 1);
+                    nextItemId = appData.nextItemId || (items.length ? Math.max(...items.map(i => i.id)) + 1 : 1);
+                    if (appData.mapSrc) {
+                        mapImage.src = appData.mapSrc;
+                        mapImage.style.display = 'block';
+                        mapPlaceholder.style.display = 'none';
+                    }
+                    markers.forEach(createMarkerElement);
+                    renderItems();
+                }
+            }
+            
+            exportDataBtn.addEventListener('click', () => {
+                const appData = { items, markers, nextMarkerId, nextItemId };
+                const dataStr = JSON.stringify(appData, null, 2);
+                const blob = new Blob([dataStr], {type: "application/json"});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'visualshopmap-data.json';
+                a.click();
+                URL.revokeObjectURL(url);
+                dataDropdownContent.classList.remove('show');
+            });
+            
+            importFile.addEventListener('change', (e) => {
+                dataDropdownContent.classList.remove('show');
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const appData = JSON.parse(event.target.result);
+                        mapContainer.querySelectorAll('.marker').forEach(m => m.remove());
+                        items = appData.items || [];
+                        markers = appData.markers || [];
+                        nextMarkerId = appData.nextMarkerId || 1;
+                        nextItemId = appData.nextItemId || 1;
+                        markers.forEach(createMarkerElement);
+                        renderItems();
+                        alert('📥 Data imported successfully!');
+                    } catch (error) {
+                        alert('Error: Could not parse the import file.');
+                        console.error("Import Error:", error);
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+
+            loadData();
+        });
+    </script>
+</body>
+</html>
